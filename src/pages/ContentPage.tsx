@@ -360,6 +360,36 @@ function ResourceCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          {item.pdfUrl ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onZoomImage(item)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800 ${linkText}`}
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>Full View</span>
+              </button>
+              <a
+                href={item.pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Open</span>
+              </a>
+              <a
+                href={item.pdfUrl}
+                download
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Save</span>
+              </a>
+            </>
+          ) : null}
+
           {item.imageUrl ? (
             <>
               <button
@@ -394,6 +424,65 @@ function ResourceCard({
           ) : null}
         </div>
       </div>
+
+      {item.pdfUrl ? (
+        <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-950">
+          <object
+            data={`${item.pdfUrl}#view=FitH`}
+            type="application/pdf"
+            aria-label={item.title}
+            className="h-[460px] w-full sm:h-[560px]"
+          >
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-slate-600 shadow-xs dark:bg-slate-800 dark:text-slate-300">
+                <FileText className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {item.title}
+                </p>
+                {item.pdfPages ? (
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {item.pdfPages}-page PDF notes
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <a
+                  href={item.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 ${linkText}`}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open PDF</span>
+                </a>
+                <a
+                  href={item.pdfUrl}
+                  download
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download PDF</span>
+                </a>
+              </div>
+            </div>
+          </object>
+          <div className="flex items-center justify-between border-t border-slate-200 bg-white/90 px-4 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <FileText className="h-3.5 w-3.5" />
+              {item.pdfPages ? `PDF Document · ${item.pdfPages} pages` : 'PDF Document'}
+            </span>
+            <button
+              type="button"
+              onClick={() => onZoomImage(item)}
+              className={`font-semibold hover:underline ${linkText}`}
+            >
+              Read fullscreen
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {item.imageUrl ? (
         <button
@@ -669,7 +758,7 @@ export function CategoryDetailPage({
         )}
       </main>
 
-      {lightboxItem?.imageUrl ? (
+      {lightboxItem && (lightboxItem.imageUrl || lightboxItem.pdfUrl) ? (
         <div
           className="fixed inset-0 z-50 flex flex-col bg-slate-950/92 p-4 backdrop-blur-xs sm:p-6"
           role="dialog"
@@ -686,12 +775,26 @@ export function CategoryDetailPage({
                 {lightboxItem.title}
               </p>
               {lightboxItem.chapter ? (
-                <p className="truncate text-xs text-slate-300">{lightboxItem.chapter}</p>
+                <p className="truncate text-xs text-slate-300">
+                  {lightboxItem.chapter}
+                  {lightboxItem.pdfPages ? ` · ${lightboxItem.pdfPages} pages` : ''}
+                </p>
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {lightboxItem.pdfUrl ? (
+                <a
+                  href={lightboxItem.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 sm:inline-flex"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Open</span>
+                </a>
+              ) : null}
               <a
-                href={lightboxItem.imageUrl}
+                href={lightboxItem.pdfUrl ?? lightboxItem.imageUrl}
                 download
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
               >
@@ -713,11 +816,19 @@ export function CategoryDetailPage({
             className="flex min-h-0 flex-1 items-center justify-center overflow-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
-              src={lightboxItem.imageUrl}
-              alt={lightboxItem.imageAlt ?? lightboxItem.title}
-              className="max-h-full max-w-full rounded-xl bg-white object-contain shadow-2xl"
-            />
+            {lightboxItem.pdfUrl ? (
+              <iframe
+                src={`${lightboxItem.pdfUrl}#view=FitH`}
+                title={lightboxItem.title}
+                className="h-full w-full max-w-5xl rounded-xl border border-slate-700 bg-white shadow-2xl"
+              />
+            ) : (
+              <img
+                src={lightboxItem.imageUrl}
+                alt={lightboxItem.imageAlt ?? lightboxItem.title}
+                className="max-h-full max-w-full rounded-xl bg-white object-contain shadow-2xl"
+              />
+            )}
           </div>
         </div>
       ) : null}
