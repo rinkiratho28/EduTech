@@ -1,0 +1,6 @@
+{
+  "name": "Solis Atelier",
+  "description": "Independent architecture and spatial design studio crafting calm, daylight-led residences, cultural spaces, and workspaces across Copenhagen and Zurich.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

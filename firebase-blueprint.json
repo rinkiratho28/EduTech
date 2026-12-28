@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Publicly queryable (by exact ID only, no list) reservation mapping lowercase username to owner UID with zero PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this username."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when username was claimed."
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student account profile storing PII isolated strictly to the owning student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Verified student email address."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9._]{6,30}$",
+          "description": "Student chosen display username (minimum 6 characters)."
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 30,
+          "pattern": "^[a-z0-9._]{6,30}$",
+          "description": "Lowercase normalized username matching reservation document ID."
+        },
+        "selectedClass": {
+          "type": "string",
+          "enum": ["Class 8", "Class 9", "Class 10"],
+          "description": "Selected CBSE class level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "userId",
+        "email",
+        "username",
+        "usernameLower",
+        "selectedClass",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TodoDay": {
+      "title": "TodoDay",
+      "description": "Daily task list belonging to a single student for one specific calendar date.",
+      "type": "object",
+      "properties": {
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "ISO date key YYYY-MM-DD."
+        },
+        "weekday": {
+          "type": "string",
+          "enum": [
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday"
+          ],
+          "description": "Automatically derived day of week."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this daily task list."
+        },
+        "tasks": {
+          "type": "array",
+          "description": "Bounded list (max 50) of task items { id, text, completed }."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last save."
+        }
+      },
+      "required": ["dateKey", "weekday", "ownerId", "tasks", "updatedAt"]
+    },
+    "TrackerRecord": {
+      "title": "TrackerRecord",
+      "description": "Chapter-wise study progress record keyed deterministically by class, subject, and chapter slug.",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic record identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this record."
+        },
+        "className": {
+          "type": "string",
+          "enum": ["Class 8", "Class 9", "Class 10"],
+          "description": "Class level for this syllabus item."
+        },
+        "subject": {
+          "type": "string",
+          "enum": [
+            "Science",
+            "Mathematics",
+            "Social Science (SST)",
+            "English",
+            "Artificial Intelligence (AI)"
+          ],
+          "description": "Tracked subject name."
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Chapter title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Completed", "Partial", "Pending"],
+          "description": "Study completion status."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status save."
+        }
+      },
+      "required": [
+        "recordId",
+        "ownerId",
+        "className",
+        "subject",
+        "chapter",
+        "status",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Exact-ID lookup table enforcing unique usernames without exposing email or PII."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student account profile accessible solely by the authenticated owner."
+    },
+    "/users/{userId}/todos/{dateKey}": {
+      "schema": { "$ref": "#/entities/TodoDay" },
+      "description": "Per-date personal to-do lists stored privately under each student."
+    },
+    "/users/{userId}/tracker/{recordId}": {
+      "schema": { "$ref": "#/entities/TrackerRecord" },
+      "description": "Per-chapter progress tracking records stored privately under each student."
+    }
+  }
+}

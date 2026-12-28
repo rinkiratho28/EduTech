@@ -1,0 +1,287 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (Global Safety Net)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsernameId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 30 && id.matches('^[a-z0-9._]{6,30}$');
+    }
+
+    function isValidDateKey(id) {
+      return id is string && id.size() == 10 && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidClass(val) {
+      return val is string && val in ['Class 8', 'Class 9', 'Class 10'];
+    }
+
+    function isValidSubject(val) {
+      return val is string && val in [
+        'Science',
+        'Mathematics',
+        'Social Science (SST)',
+        'English',
+        'Artificial Intelligence (AI)'
+      ];
+    }
+
+    function isValidStatus(val) {
+      return val is string && val in ['Completed', 'Partial', 'Pending'];
+    }
+
+    function isValidWeekday(val) {
+      return val is string && val in [
+        'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'
+      ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (called on BOTH create and update)
+    // -------------------------------------------------------------------------
+    function isValidUsernameDoc(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidUsernameId(usernameLower)
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'email',
+          'username',
+          'usernameLower',
+          'selectedClass',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'email',
+          'username',
+          'usernameLower',
+          'selectedClass',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(userId)
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && data.username is string
+        && data.username.size() >= 6
+        && data.username.size() <= 30
+        && data.username.matches('^[a-zA-Z0-9._]{6,30}$')
+        && data.usernameLower is string
+        && isValidUsernameId(data.usernameLower)
+        && data.usernameLower == data.username.lower()
+        && isValidClass(data.selectedClass)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTodoTaskItem(task) {
+      return task is map
+        && task.keys().hasAll(['id', 'text', 'completed'])
+        && task.keys().hasOnly(['id', 'text', 'completed'])
+        && task.id is string
+        && task.id.size() >= 1
+        && task.id.size() <= 64
+        && task.text is string
+        && task.text.size() <= 300
+        && task.completed is bool;
+    }
+
+    function isValidTodoDoc(data, dateKey, userId) {
+      return data.keys().hasAll(['dateKey', 'weekday', 'ownerId', 'tasks', 'updatedAt'])
+        && data.keys().hasOnly(['dateKey', 'weekday', 'ownerId', 'tasks', 'updatedAt'])
+        && isValidDateKey(dateKey)
+        && isValidId(userId)
+        && data.dateKey is string
+        && data.dateKey == dateKey
+        && isValidWeekday(data.weekday)
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.tasks is list
+        && data.tasks.size() <= 50
+        && (data.tasks.size() == 0 || isValidTodoTaskItem(data.tasks[0]))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackerDoc(data, recordId, userId) {
+      return data.keys().hasAll([
+          'recordId',
+          'ownerId',
+          'className',
+          'subject',
+          'chapter',
+          'status',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId',
+          'ownerId',
+          'className',
+          'subject',
+          'chapter',
+          'status',
+          'updatedAt'
+        ])
+        && isValidId(recordId)
+        && isValidId(userId)
+        && data.recordId is string
+        && data.recordId == recordId
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidClass(data.className)
+        && isValidSubject(data.subject)
+        && data.chapter is string
+        && data.chapter.size() >= 1
+        && data.chapter.size() <= 160
+        && isValidStatus(data.status)
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Split Collection: Public exact-ID username reservation (NO PII, NO list)
+    // -------------------------------------------------------------------------
+    match /usernames/{usernameLower} {
+      allow get: if isVerified() && isValidUsernameId(usernameLower);
+      allow list: if false;
+
+      // Atomic reservation synchronized with student profile creation
+      allow create: if isVerified()
+        && isValidUsernameId(usernameLower)
+        && isValidUsernameDoc(incoming(), usernameLower)
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.usernameLower == usernameLower;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidUsernameId(usernameLower)
+        && existing().uid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Private Student Profiles (PII strictly isolated to owner)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower))
+        && getAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower)).data.uid == request.auth.uid;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().username == existing().username
+        && incoming().usernameLower == existing().usernameLower
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['selectedClass', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // -----------------------------------------------------------------------
+      // Per-Date To-Do Lists (Private to owning student)
+      // -----------------------------------------------------------------------
+      match /todos/{dateKey} {
+        allow get: if isOwner(userId) && isValidDateKey(dateKey);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidTodoDoc(incoming(), dateKey, userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidDateKey(dateKey)
+          && isValidTodoDoc(incoming(), dateKey, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().dateKey == existing().dateKey
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['weekday', 'tasks', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidDateKey(dateKey);
+      }
+
+      // -----------------------------------------------------------------------
+      // Per-Chapter Study Tracker Records (Private to owning student)
+      // -----------------------------------------------------------------------
+      match /tracker/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(recordId)
+          && isValidTrackerDoc(incoming(), recordId, userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(recordId)
+          && isValidTrackerDoc(incoming(), recordId, userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().recordId == existing().recordId
+          && incoming().className == existing().className
+          && incoming().subject == existing().subject
+          && incoming().chapter == existing().chapter
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+    }
+  }
+}
